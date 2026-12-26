@@ -1,0 +1,21 @@
+# Dependencies (installed during the Docker build on Render)
+node_modules/
+
+# Secrets & local env files (keeps .env.example tracked)
+.env
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Local screenshots
+pov.png
+
+# Editor & Windows/macOS clutter
+.vscode/
+Thumbs.db
+Desktop.ini
+.DS_Store
