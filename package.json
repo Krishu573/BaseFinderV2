@@ -1,0 +1,16 @@
+{
+  "name": "mc-discord-pov-bot",
+  "version": "1.0.0",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js"
+  },
+  "dependencies": {
+    "discord.js": "^14",
+    "dotenv": "^16",
+    "express": "^4",
+    "mineflayer": "^4",
+    "prismarine-viewer": "^1",
+    "puppeteer-core": "^23"
+  }
+}
