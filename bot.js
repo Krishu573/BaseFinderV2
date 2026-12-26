@@ -37,7 +37,14 @@ const net = require('net');
 const express = require('express');
 const mineflayer = require('mineflayer');
 const puppeteer = require('puppeteer-core');
-const { Client, GatewayIntentBits, EmbedBuilder, AttachmentBuilder } = require('discord.js');
+const {
+  Client,
+  GatewayIntentBits,
+  Partials,
+  Events,
+  EmbedBuilder,
+  AttachmentBuilder,
+} = require('discord.js');
 
 let mineflayerViewer;
 try {
@@ -150,17 +157,43 @@ async function capturePovScreenshot(viewerPort) {
 
 function isAuthorized(message) {
   if (message.author.bot) return false;
-  if (ALLOWED_CHANNEL_ID && message.channel.id !== ALLOWED_CHANNEL_ID) return false;
   if (ALLOWED_USER_ID && message.author.id !== ALLOWED_USER_ID) return false;
+  if (ALLOWED_CHANNEL_ID && message.channel.id !== ALLOWED_CHANNEL_ID) return false;
   return true;
 }
 
-// Discord client
+// Discord client (supports server channels and DMs)
 const discord = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.DirectMessages,
+    GatewayIntentBits.MessageContent,
+  ],
+  partials: [Partials.Channel],
 });
 
-discord.once('ready', () => console.log(`Discord bot online as ${discord.user.tag}`));
+discord.once(Events.ClientReady, async (readyClient) => {
+  console.log(`Discord bot online as ${readyClient.user.tag}`);
+  if (ALLOWED_USER_ID) {
+    try {
+      const user = await readyClient.users.fetch(ALLOWED_USER_ID);
+      await user.send('Bot is online! Send `!join` to connect.');
+    } catch (err) {
+      console.error('Startup DM failed:', err.message);
+    }
+  } else if (ALLOWED_CHANNEL_ID) {
+    try {
+      const ch = await readyClient.channels.fetch(ALLOWED_CHANNEL_ID);
+      if (ch && ch.isTextBased()) {
+        await ch.send('Bot is online! Send `!join` to connect.');
+      }
+    } catch (err) {
+      console.error('Startup channel message failed:', err.message);
+    }
+  }
+});
+
 discord.on('error', (err) => console.error('Discord client error:', err.message));
 
 discord.on('messageCreate', async (message) => {
@@ -185,13 +218,20 @@ discord.on('messageCreate', async (message) => {
     isConnecting = true;
     await message.reply(`Connecting to \`${DEFAULT_HOST}:${DEFAULT_PORT}\` as **${username}**...`);
 
-    const bot = mineflayer.createBot({
-      host: DEFAULT_HOST,
-      port: DEFAULT_PORT,
-      username,
-      version: DEFAULT_VERSION,
-      auth: DEFAULT_AUTH,
-    });
+    let bot;
+    try {
+      bot = mineflayer.createBot({
+        host: DEFAULT_HOST,
+        port: DEFAULT_PORT,
+        username,
+        version: DEFAULT_VERSION,
+        auth: DEFAULT_AUTH,
+      });
+    } catch (err) {
+      isConnecting = false;
+      console.error('Failed to create bot:', err.message);
+      return message.reply(`Failed to start connection: \`${err.message}\``);
+    }
 
     activeBot = bot;
     let spawnHandled = false;
